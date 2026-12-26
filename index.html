@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskOrbit • Smart Deadline Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+            display: ['"Space Grotesk"', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #06080F;
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(99, 102, 241, 0.14) 0%, transparent 38%),
+        radial-gradient(circle at 88% 18%, rgba(6, 182, 212, 0.12) 0%, transparent 36%),
+        radial-gradient(circle at 50% 90%, rgba(139, 92, 246, 0.08) 0%, transparent 45%);
+      background-attachment: fixed;
+      color: #F1F5F9;
+      min-height: 100vh;
+    }
+    .glass {
+      background: rgba(13, 17, 29, 0.72);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+    .glass-card {
+      background: rgba(15, 20, 34, 0.78);
+      backdrop-filter: blur(14px);
+      transition: transform 0.2s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+    .glass-card:hover { transform: translateY(-2px); }
+    .urgency-panic { border: 1px solid rgba(244, 63, 94, 0.45); box-shadow: 0 0 22px -6px rgba(244, 63, 94, 0.35); }
+    .urgency-amber { border: 1px solid rgba(245, 158, 11, 0.42); box-shadow: 0 0 20px -6px rgba(245, 158, 11, 0.28); }
+    .urgency-chill { border: 1px solid rgba(16, 185, 129, 0.35); box-shadow: 0 0 18px -6px rgba(6, 182, 212, 0.22); }
+    .urgency-done { border: 1px solid rgba(100, 116, 139, 0.25); opacity: 0.72; }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
+    .animate-pulse-dot { animation: pulseDot 1.6s infinite ease-in-out; }
+    .traffic-housing {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 9999px;
+      background: rgba(6, 8, 15, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    .traffic-bulb { width: 11px; height: 11px; border-radius: 9999px; transition: all 0.3s ease; }
+    .bulb-red-off { background: rgba(244, 63, 94, 0.16); border: 1px solid rgba(244, 63, 94, 0.2); }
+    .bulb-orange-off { background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.2); }
+    .bulb-green-off { background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(16, 185, 129, 0.2); }
+    .bulb-red-on {
+      background: #FF3B5C;
+      border: 1px solid #FFB3C1;
+      box-shadow: 0 0 8px #FF3B5C, 0 0 18px rgba(255, 59, 92, 0.85);
+      animation: pulseDot 1.4s infinite ease-in-out;
+    }
+    .bulb-orange-on { background: #FF9F1C; border: 1px solid #FFE2A8; box-shadow: 0 0 8px #FF9F1C, 0 0 18px rgba(255, 159, 28, 0.8); }
+    .bulb-green-on { background: #10B981; border: 1px solid #A7F3D0; box-shadow: 0 0 8px #10B981, 0 0 18px rgba(16, 185, 129, 0.8); }
+    @keyframes slideIn {
+      from { transform: translateY(20px) scale(0.96); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .toast-enter { animation: slideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.85) sepia(0.2) saturate(2) hue-rotate(190deg);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-indigo-500/40 selection:text-white">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+    <header class="glass rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl shadow-black/30">
+      <div class="flex items-center gap-3.5">
+        <svg width="48" height="48" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" class="flex-shrink-0 drop-shadow-[0_0_14px_rgba(99,102,241,0.55)]">
+          <defs>
+            <linearGradient id="orbitGrad" x1="4" y1="54" x2="60" y2="10" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#6366F1" />
+              <stop offset="50%" stop-color="#22D3EE" />
+              <stop offset="100%" stop-color="#A855F7" />
+            </linearGradient>
+            <linearGradient id="coreGrad" x1="18" y1="18" x2="46" y2="46" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#4F46E5" />
+              <stop offset="100%" stop-color="#06B6D4" />
+            </linearGradient>
+          </defs>
+          <rect x="14" y="14" width="36" height="36" rx="11" fill="url(#coreGrad)" fill-opacity="0.18" stroke="url(#orbitGrad)" stroke-opacity="0.35" stroke-width="1.2" />
+          <path d="M9 42C5 34 15 21 31 15C47 9 60 12 58 21" stroke="url(#orbitGrad)" stroke-width="3.2" stroke-linecap="round" opacity="0.55" />
+          <path d="M23 32.5L29.5 39L42 25" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M58 21C60 29 49 42 33 48C18 54 11 48 9 42" stroke="url(#orbitGrad)" stroke-width="3.4" stroke-linecap="round" />
+          <circle cx="54" cy="18" r="4.2" fill="#22D3EE" />
+          <circle cx="54" cy="18" r="2" fill="#FFFFFF" />
+        </svg>
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h1 class="font-display text-2xl sm:text-[1.65rem] font-bold tracking-tight text-white">
+              Task<span class="bg-gradient-to-r from-indigo-400 via-cyan-300 to-violet-400 bg-clip-text text-transparent">Orbit</span>
+            </h1>
+            <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">Public Edition</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">Track work, bills, errands &amp; goals before chaos hits.</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <button id="enableAlertsBtn" onclick="requestNotificationPermission()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 border border-slate-700/80 transition cursor-pointer">
+          <span id="alertBtnText">Alerts Off</span>
+        </button>
+        <button onclick="testPunchyAlert()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white shadow-lg shadow-indigo-600/25 transition cursor-pointer">
+          Test Punchy Alert
+        </button>
+      </div>
+    </header>
+
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="glass rounded-2xl p-4">
+        <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Total Tasks</span>
+        <div class="mt-2 flex items-baseline justify-between">
+          <span id="statTotal" class="font-display text-3xl font-bold text-white">0</span>
+          <span class="text-xs text-slate-400">in orbit</span>
+        </div>
+      </div>
+      <div class="glass rounded-2xl p-4">
+        <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Pending</span>
+        <div class="mt-2 flex items-baseline justify-between">
+          <span id="statPending" class="font-display text-3xl font-bold text-cyan-300">0</span>
+          <span class="text-xs text-cyan-400/80">active</span>
+        </div>
+      </div>
+      <div class="glass rounded-2xl p-4 border-rose-500/25">
+        <span class="text-[11px] uppercase tracking-wider font-semibold text-rose-300/90 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse-dot"></span>Urgent (&lt;24h)
+        </span>
+        <div class="mt-2 flex items-baseline justify-between">
+          <span id="statUrgent" class="font-display text-3xl font-bold text-rose-400">0</span>
+          <span class="text-xs text-rose-400/80">red light</span>
+        </div>
+      </div>
+      <div class="glass rounded-2xl p-4">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Completed</span>
+          <span id="statStreak" class="text-[11px] font-bold text-amber-300 bg-amber-500/10 border border-amber-400/25 px-2 py-0.5 rounded-full">0 Streak 🔥</span>
+        </div>
+        <div class="mt-2">
+          <div class="flex items-baseline justify-between mb-1.5">
+            <span id="statPercent" class="font-display text-2xl font-bold text-emerald-400">0%</span>
+            <span id="statDoneCount" class="text-xs text-slate-400">0 done</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div id="progressBar" class="h-full rounded-full bg-gradient-to-r from-indigo-500 via-cyan-400 to-emerald-400 transition-all duration-500" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="glass rounded-2xl p-4 sm:p-5 shadow-lg shadow-black/25">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+          <span class="inline-flex w-2 h-2 rounded-full bg-cyan-400"></span>10-Second Capture
+        </h2>
+        <span class="text-[11px] text-slate-400">Auto-saved locally • Zero login</span>
+      </div>
+      <form id="quickAddForm" onsubmit="handleAddTask(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+        <input id="taskTitle" type="text" required placeholder="e.g., Pay electricity bill or Submit deck" class="lg:col-span-4 w-full px-3.5 py-2.5 rounded-xl bg-slate-900/80 border border-slate-700/80 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 transition" />
+        <select id="taskCategory" class="lg:col-span-2 w-full px-3 py-2.5 rounded-xl bg-slate-900/80 border border-slate-700/80 text-sm text-slate-200 cursor-pointer">
+          <option value="Work">Work</option>
+          <option value="Personal">Personal</option>
+          <option value="Study">Study</option>
+          <option value="Fitness">Fitness</option>
+          <option value="Errands">Errands</option>
+          <option value="Finance">Finance</option>
+          <option value="Projects">Projects</option>
+        </select>
+        <select id="taskSubject" class="lg:col-span-2 w-full px-3 py-2.5 rounded-xl bg-slate-900/80 border border-slate-700/80 text-sm text-slate-200 cursor-pointer">
+          <option value="High Focus">High Focus</option>
+          <option value="Bills & Admin">Bills &amp; Admin</option>
+          <option value="Health">Health</option>
+          <option value="Meeting">Meeting</option>
+          <option value="Deadline">Deadline</option>
+          <option value="Habit">Habit</option>
+          <option value="Other">Other</option>
+        </select>
+        <input id="taskDue" type="datetime-local" required class="lg:col-span-2 w-full px-3 py-2.5 rounded-xl bg-slate-900/80 border border-slate-700/80 text-sm text-slate-200" />
+        <button type="submit" class="lg:col-span-2 w-full px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-indigo-500 via-cyan-500 to-violet-500 hover:brightness-110 transition cursor-pointer">Orbit It +</button>
+      </form>
+    </section>
+
+    <section class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div id="filterTabs" class="flex items-center gap-2 overflow-x-auto pb-1"></div>
+      <input id="searchInput" type="text" oninput="renderTasks()" placeholder="Search tasks or categories..." class="w-full md:w-64 px-3.5 py-2 rounded-xl bg-slate-900/75 border border-slate-700/70 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 transition" />
+    </section>
+
+    <main id="taskGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pb-10"></main>
+  </div>
+
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2.5 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
+
+  <script>
+    const STORAGE_KEY = 'taskorbit_public_tasks_v2';
+    const STREAK_KEY = 'taskorbit_public_streak_v2';
+    const CATEGORIES = ['All', 'Work', 'Personal', 'Study', 'Fitness', 'Errands', 'Finance', 'Projects', 'Completed'];
+
+    const PUNCHY_LINES = {
+      overdue: [
+        "Bro wake up, this task isn't going to finish itself 💀",
+        "Official overdue era. Handle it right now 🚨"
+      ],
+      panic3h: [
+        "3 hours left… it's giving major comeback or pure panic 🔥",
+        "Less than 3 hours left—lock in and execute!"
+      ],
+      panic24h: [
+        "Red light glowing under 24h. One focused hour saves the vibe ⚡",
+        "Tomorrow's you is begging today's you to finish this."
+      ],
+      amber: [
+        "Orange light on—24 to 72 hours left. Start early and flex ⏳",
+        "Clock's ticking gently—knock out a chunk today 😎"
+      ],
+      chill: [
+        "Green light vibes—72+ hours left, zero stress ✨",
+        "Smooth sailing in orbit. Keep the streak alive 🚀"
+      ],
+      done: [
+        "Task crushed. Pure main-character energy 🏆"
+      ]
+    };
+
+    const SUBJECT_COLORS = {
+      'High Focus': 'bg-rose-500/15 text-rose-300 border-rose-400/30',
+      'Bills & Admin': 'bg-amber-500/15 text-amber-300 border-amber-400/30',
+      'Health': 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30',
+      'Meeting': 'bg-indigo-500/15 text-indigo-300 border-indigo-400/30',
+      'Deadline': 'bg-violet-500/15 text-violet-300 border-violet-400/30',
+      'Habit': 'bg-cyan-500/15 text-cyan-300 border-cyan-400/30',
+      'Other': 'bg-slate-500/15 text-slate-300 border-slate-400/30'
+    };
+
+    let activeCategory = 'All';
+    let tasks = [];
+    let streak = Number(localStorage.getItem(STREAK_KEY) || 0);
+    const notifiedKeys = new Set();
+
+    function seedTasks() {
+      const now = Date.now();
+      return [
+        { id: crypto.randomUUID(), title: 'Pay electricity bill', category: 'Finance', subject: 'Bills & Admin', due: now + 10 * 3600 * 1000, completed: false },
+        { id: crypto.randomUUID(), title: 'Submit client presentation', category: 'Work', subject: 'Deadline', due: now + 48 * 3600 * 1000, completed: false },
+        { id: crypto.randomUUID(), title: 'Book dentist appointment', category: 'Personal', subject: 'Health', due: now + 120 * 3600 * 1000, completed: false }
+      ];
+    }
+
+    function loadTasks() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        tasks = raw ? JSON.parse(raw) : seedTasks();
+      } catch {
+        tasks = seedTasks();
+      }
+      saveTasks();
+    }
+
+    function saveTasks() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      localStorage.setItem(STREAK_KEY, String(streak));
+    }
+
+    function getUrgency(task) {
+      if (task.completed) return { tier: 'done', cardClass: 'urgency-done', label: 'Completed', bulb: 'none' };
+      const diffMs = task.due - Date.now();
+      const hours = diffMs / 3600000;
+      if (diffMs <= 0) return { tier: 'overdue', cardClass: 'urgency-panic', label: 'Overdue • Red', bulb: 'red' };
+      if (hours < 24) return { tier: hours < 3 ? 'panic3h' : 'panic24h', cardClass: 'urgency-panic', label: 'Under 24h • Red', bulb: 'red' };
+      if (hours < 72) return { tier: 'amber', cardClass: 'urgency-amber', label: '24–72h • Orange', bulb: 'orange' };
+      return { tier: 'chill', cardClass: 'urgency-chill', label: '72h+ • Green', bulb: 'green' };
+    }
+
+    function formatCountdown(due) {
+      const diff = due - Date.now();
+      const abs = Math.abs(diff);
+      const d = Math.floor(abs / 86400000);
+      const h = Math.floor((abs % 86400000) / 3600000);
+      const m = Math.floor((abs % 3600000) / 60000);
+      const s = Math.floor((abs % 60000) / 1000);
+      const str = d > 0 ? ${d}d ${h}h ${m}m : ${h}h ${m}m ${s}s;
+      return diff < 0 ? Overdue by ${str} : Due in ${str};
+    }
+
+    function toGCalUrl(task) {
+      const fmt = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+      return https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(task.title)}&dates=${fmt(task.due)}/${fmt(task.due + 1800000)}&details=${encodeURIComponent('TaskOrbit: ' + task.category + ' • ' + task.subject)};
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function showToast(title, body) {
+      const el = document.createElement('div');
+      el.className = 'toast-enter glass rounded-xl p-3.5 border border-cyan-400/35 shadow-2xl';
+      el.innerHTML = <div class="text-xs font-bold text-cyan-300">${escapeHtml(title)}</div><div class="text-xs text-slate-200 mt-0.5">${escapeHtml(body)}</div>;
+      document.getElementById('toastContainer').appendChild(el);
+      setTimeout(() => el.remove(), 4500);
+    }
+
+    function updateAlertBtn() {
+      const el = document.getElementById('alertBtnText');
+      if (!('Notification' in window)) return (el.textContent = 'Alerts N/A');
+      el.textContent = Notification.permission === 'granted' ? 'Alerts On' : 'Alerts Off';
+    }
+
+    async function requestNotificationPermission() {
+      if (!('Notification' in window)) return showToast('Browser Info', 'Notifications not supported here.');
+      const perm = await Notification.requestPermission();
+      updateAlertBtn();
+      showToast('Alerts', perm === 'granted' ? 'Browser alerts enabled!' : 'Permission blocked—check site settings.');
+    }
+
+    function testPunchyAlert() {
+      const line = PUNCHY_LINES.panic24h[Math.floor(Math.random() * PUNCHY_LINES.panic24h.length)];
+      showToast('TaskOrbit Alert', line);
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification('TaskOrbit', { body: line });
+      }
+    }
+
+    function handleAddTask(e) {
+      e.preventDefault();
+      const title = document.getElementById('taskTitle').value.trim();
+      const category = document.getElementById('taskCategory').value;
+      const subject = document.getElementById('taskSubject').value;
+      const due = new Date(document.getElementById('taskDue').value).getTime();
+      if (!title || Number.isNaN(due)) return;
+      tasks.unshift({ id: crypto.randomUUID(), title, category, subject, due, completed: false });
+      saveTasks();
+      e.target.reset();
+      setDefaultDue();
+      renderTasks();
+      showToast('Added to Orbit', title);
+    }
+
+    function toggleComplete(id) {
+      const t = tasks.find((x) => x.id === id);
+      if (!t) return;
+      t.completed = !t.completed;
+      if (t.completed) streak += 1;
+      saveTasks();
+      renderTasks();
+    }
+
+    function deleteTask(id) {
+      tasks = tasks.filter((x) => x.id !== id);
+      saveTasks();
+      renderTasks();
+    }
+
+    function renderFilters() {
+      document.getElementById('filterTabs').innerHTML = CATEGORIES.map((cat) => {
+        const active = activeCategory === cat;
+        return <button onclick="activeCategory='${cat}';renderTasks();" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer border ${active ? 'bg-indigo-600 text-white border-indigo-400/50' : 'bg-slate-900/70 text-slate-300 border-slate-700/70 hover:bg-slate-800'}">${cat}</button>;
